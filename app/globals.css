@@ -92,3 +92,16 @@ button:hover .pin-icon { transform: scale(1.2) translateY(-3px); }
 @keyframes spin-slow {
   to { transform: rotate(360deg); }
 }
+
+/* If the JS bundle fails to start, uncover the server-rendered content. */
+@keyframes uncover-content {
+  to { visibility: hidden; }
+}
+.preloader, .reveal-tiles {
+  animation: uncover-content 0s 5s forwards;
+}
+
+/* The static export must be readable when scripts are disabled. */
+@media (scripting: none) {
+  .preloader, .reveal-tiles { display: none; }
+}

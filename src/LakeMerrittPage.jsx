@@ -47,7 +47,7 @@ const PINS = [
     id: 3,
     label: "Children's Fairyland",
     fact: "Children's Fairyland — Opened September 2, 1950 as the world's first theme park designed specifically for young children. Walt Disney visited in 1954 and is widely credited as drawing direct inspiration for Disneyland from what he experienced here.",
-    top: '36%', left: '9%',
+    top: '36%', left: '9%', alignLabelLeft: true,
   },
 ];
 
@@ -145,12 +145,19 @@ export default function LakeMerrittPage() {
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    // Fonts, viewport changes and expanding map details can change the range.
+    const observer = new ResizeObserver(onScroll);
+    observer.observe(document.body);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   const toggle = () => {
     setIsDark(d => !d);
-    setActivePin(null);
   };
 
   /* Card images (day). The last card layers IMG.nightMoody on top,
@@ -166,7 +173,7 @@ export default function LakeMerrittPage() {
         {!loaderGone && (
           <div
             aria-hidden={loaded}
-            className={`fixed inset-0 z-[100] flex flex-col items-center justify-center
+            className={`preloader fixed inset-0 z-[100] flex flex-col items-center justify-center
               bg-[#f2f8f4] transition-transform duration-[900ms] ease-[cubic-bezier(.76,0,.24,1)]
               ${loaded ? '-translate-y-full' : ''}`}
           >
@@ -211,6 +218,7 @@ export default function LakeMerrittPage() {
             {/* Toggle button */}
             <button
               onClick={toggle}
+              aria-pressed={isDark}
               className="f-mono flex items-center gap-2.5 px-5 py-2 rounded-full text-xs font-medium tracking-wide
                 transition-all duration-500 cursor-pointer
                 bg-sky-100 border border-sky-200/90 text-sky-700 hover:bg-sky-200/70
@@ -532,11 +540,15 @@ export default function LakeMerrittPage() {
                 <button
                   key={pin.id}
                   onClick={() => setActivePin(activePin === pin.id ? null : pin.id)}
-                  className="absolute z-10 flex flex-col items-center focus:outline-none cursor-pointer"
+                  aria-expanded={activePin === pin.id}
+                  aria-controls="landmark-details"
+                  className="absolute z-10 flex flex-col items-center rounded-full cursor-pointer
+                    focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2
+                    focus-visible:outline-emerald-900 dark:focus-visible:outline-amber-300"
                   style={{ top: pin.top, left: pin.left, transform: 'translate(-50%, -100%)' }}
                 >
                   {/* Floating label */}
-                  <span className={`f-mono mb-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold whitespace-nowrap
+                  <span className={`absolute bottom-full pointer-events-none ${pin.alignLabelLeft ? 'left-0' : ''} f-mono mb-1 px-2.5 py-1 rounded-lg text-[10px] font-semibold whitespace-nowrap
                     transition-all duration-250 ${
                       activePin === pin.id
                         ? isDark
@@ -580,13 +592,14 @@ export default function LakeMerrittPage() {
             </div>
 
             {/* Fact panel — animated slide open */}
-            <div style={{
-              maxHeight: activePin !== null ? 220 : 0,
-              opacity:   activePin !== null ? 1 : 0,
-              overflow: 'hidden',
-              transition: 'max-height .5s cubic-bezier(.4,0,.2,1), opacity .4s ease',
-            }}>
-              {activePin !== null && (
+            <div
+              id="landmark-details"
+              aria-live="polite"
+              className={`grid transition-[grid-template-rows,opacity] duration-500 ${
+                activePin !== null ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+              }`}
+            >
+              <div className="overflow-hidden" aria-hidden={activePin === null}>
                 <div className={`mt-5 p-6 rounded-2xl fade-up transition-all duration-700 ${
                   isDark
                     ? 'bg-[#0c1829] border border-amber-400/15'
@@ -608,7 +621,7 @@ export default function LakeMerrittPage() {
                     </p>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           </div>
         </section>
@@ -726,6 +739,7 @@ export default function LakeMerrittPage() {
        element scrolls into view (dolsten.com-style image reveal) ────────── */
 function PixelReveal({ dark, children }) {
   const ref = useRef(null);
+  const [observing, setObserving] = useState(false);
   const [shown, setShown] = useState(false);
   /* Deterministic pseudo-random delays — Math.random() here would render
      differently on server vs client and trigger hydration mismatches */
@@ -747,6 +761,7 @@ function PixelReveal({ dark, children }) {
       { threshold: 0.25 }
     );
     io.observe(el);
+    setObserving(true);
     return () => io.disconnect();
   }, []);
 
@@ -755,7 +770,7 @@ function PixelReveal({ dark, children }) {
       {children}
       <div
         aria-hidden="true"
-        className="absolute inset-0 grid grid-cols-10 grid-rows-5 pointer-events-none"
+        className={`absolute inset-0 grid grid-cols-10 grid-rows-5 pointer-events-none ${observing ? '' : 'reveal-tiles'}`}
       >
         {delays.map((d, i) => (
           <div
